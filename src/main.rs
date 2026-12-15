@@ -1,10 +1,13 @@
+mod gui;
+use gui::*;
+
+use minifb::{Key, Window, WindowOptions};
+
 use std::thread;
 use std::time::Duration;
 
-// use minifb::{Key, Window, WindowOptions};
-
-// const WIDTH: usize = 640;
-// const HEIGHT: usize = 480;
+const WIDTH: usize = 1500;
+const HEIGHT: usize = 900;
 
 #[derive(PartialEq, Eq)] //pour pouvoir faire board[i-1][j] == Cellule::Vivante
 #[derive(Clone, Copy)] //pour pouvoir créer une copie de la matrice avec les enum
@@ -74,7 +77,7 @@ fn change_case(i:usize,j:usize,board: &Vec<Vec<Cellule>>)-> Cellule {
     return result
 }
 
-fn update(old: &Vec<Vec<Cellule>>, new: &mut Vec<Vec<Cellule>>) -> () {
+fn update_board(old: &Vec<Vec<Cellule>>, new: &mut Vec<Vec<Cellule>>) -> () {
     let n = old.len();
     for i in 0..n-1 {
         for j in 0..n-1 {
@@ -83,25 +86,66 @@ fn update(old: &Vec<Vec<Cellule>>, new: &mut Vec<Vec<Cellule>>) -> () {
     }
 }
 
+fn update_buffer(buffer : &mut [u32], board : &Vec<Vec<Cellule>>){
+    let n = board.len();
+    let cell_size = WIDTH / n;
+
+    for i in 0..n-1 {
+        for j in 0..n-1 {
+            match board[i][j] {
+                Cellule::Morte => rectangle(buffer, i * cell_size, j * cell_size, cell_size, cell_size, 0x00102040),
+                Cellule::Vivante => rectangle(buffer, i * cell_size, j * cell_size, cell_size, cell_size, 0),
+            }
+        }
+    }
+}
+
 fn play(board: &Vec<Vec<Cellule>>) -> () {
     let n = board.len();
     let mut old = board.clone();
     let mut new = create_board(n);
-    while old != new {
-        print_board(&old);
-        thread::sleep(Duration::from_secs(1));
-        update(&old, &mut new);
+
+    let mut buffer: Vec<u32> = vec![0x00102040; WIDTH * HEIGHT];
+
+    let options = WindowOptions {
+        resize: true,           // fenêtre redimensionnable
+        ..WindowOptions::default()
+    };
+
+    let mut window = Window::new(
+        "Board",
+        WIDTH,
+        HEIGHT,
+        options,
+    )
+    .expect("Impossible de créer la fenêtre");
+
+    window.set_target_fps(60);
+
+    window
+        .update_with_buffer(&buffer, WIDTH, HEIGHT)
+        .unwrap();
+
+    while window.is_open() && !window.is_key_down(Key::Escape){
+        update_board(&old, &mut new);
         old = new;
         new = create_board(n);
+
+        update_buffer(&mut buffer, &old);
+
+        window.update_with_buffer(&buffer, WIDTH, HEIGHT).unwrap();
+
+        thread::sleep(Duration::from_millis(100));
     }
-    print_board(&old);
 }
 
 fn main() {
-    let mut board = create_board(10);
-    board[1][2] = Cellule::Vivante;
-    board[2][2] = Cellule::Vivante;
-    board[3][2] = Cellule::Vivante;
+    let mut board = create_board(150);
+    board[10][11] = Cellule::Vivante;
+    board[11][12] = Cellule::Vivante;
+    board[12][10] = Cellule::Vivante;
+    board[12][11] = Cellule::Vivante;
+    board[12][12] = Cellule::Vivante;
     
     play(&board);
 }
